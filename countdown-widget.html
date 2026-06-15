@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Countdown</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@400;600;700&display=swap');
+
+:root {
+  --ink: #EDE9E3;
+  --muted: #9C958A;
+  --accent: #E8A33D;
+  --track: rgba(255,255,255,0.09);
+  --surface: rgba(255,255,255,0.06);
+  --surface-border: rgba(255,255,255,0.12);
+}
+[data-theme="light"] {
+  --ink: #2A2724;
+  --muted: #93897C;
+  --track: rgba(0,0,0,0.07);
+  --surface: rgba(0,0,0,0.03);
+  --surface-border: rgba(0,0,0,0.08);
+}
+* { box-sizing: border-box; }
+html, body { margin:0; padding:0; background: transparent; }
+body {
+  font-family: 'Sora', sans-serif;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 18px;
+}
+.widget { width: 100%; max-width: 460px; }
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  gap: 10px;
+}
+.title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gear {
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: var(--muted);
+  opacity: 0.7;
+  transition: opacity .15s, color .15s;
+  padding: 4px;
+  flex-shrink: 0;
+}
+.gear:hover { opacity: 1; color: var(--accent); }
+.rings {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+.unit { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.ring-wrap { position: relative; width: 82px; height: 82px; }
+.ring-wrap svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+.ring-track { fill: none; stroke: var(--track); stroke-width: 5; }
+.ring-fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.4s ease;
+}
+.value {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+  font-size: 22px;
+}
+.days-unit { padding-bottom: 14px; }
+.days-unit .value-big {
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+  font-size: 46px;
+  line-height: 1;
+  min-width: 82px;
+  text-align: center;
+}
+.label {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.done {
+  text-align: center;
+  padding: 20px 0;
+}
+.done .done-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 24px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.done .done-sub {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.hidden { display: none !important; }
+
+.overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.45);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 50;
+  padding: 16px;
+}
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: 14px;
+  padding: 20px;
+  width: 100%;
+  max-width: 300px;
+  backdrop-filter: blur(10px);
+  color: var(--ink);
+}
+[data-theme="dark"] .panel, :root:not([data-theme="light"]) .panel {
+  background: #1c1a18;
+}
+[data-theme="light"] .panel {
+  background: #fdfbf8;
+}
+.panel h3 {
+  margin: 0 0 16px;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.field { margin-bottom: 12px; }
+.field label {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.field input, .field select {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--surface-border);
+  background: transparent;
+  color: var(--ink);
+  font-family: 'Sora', sans-serif;
+  font-size: 13px;
+}
+.field input::-webkit-calendar-picker-indicator { filter: var(--picker-filter, none); }
+[data-theme="dark"] .field input::-webkit-calendar-picker-indicator,
+:root:not([data-theme="light"]) .field input::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+.row { display: flex; gap: 8px; }
+.row .field { flex: 1; }
+.actions { display: flex; gap: 8px; margin-top: 16px; }
+.btn {
+  flex: 1;
+  padding: 9px;
+  border-radius: 7px;
+  border: none;
+  cursor: pointer;
+  font-family: 'Sora', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.btn-primary { background: var(--accent); color: #221c12; }
+.btn-secondary { background: transparent; border: 1px solid var(--surface-border); color: var(--ink); }
+</style>
+</head>
+<body>
+
+<div class="widget">
+  <div class="header">
+    <div class="title" id="titleEl">COUNTDOWN</div>
+    <button class="gear" id="gearBtn" title="ตั้งค่า" aria-label="ตั้งค่า">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
+  </div>
+
+  <div class="rings" id="ringsView">
+    <div class="unit days-unit">
+      <div class="value-big" id="daysVal">0</div>
+      <div class="label">วัน</div>
+    </div>
+    <div class="unit">
+      <div class="ring-wrap">
+        <svg viewBox="0 0 84 84">
+          <circle class="ring-track" cx="42" cy="42" r="36"></circle>
+          <circle class="ring-fill" id="hoursRing" cx="42" cy="42" r="36"></circle>
+        </svg>
+        <div class="value" id="hoursVal">00</div>
+      </div>
+      <div class="label">ชม.</div>
+    </div>
+    <div class="unit">
+      <div class="ring-wrap">
+        <svg viewBox="0 0 84 84">
+          <circle class="ring-track" cx="42" cy="42" r="36"></circle>
+          <circle class="ring-fill" id="minsRing" cx="42" cy="42" r="36"></circle>
+        </svg>
+        <div class="value" id="minsVal">00</div>
+      </div>
+      <div class="label">นาที</div>
+    </div>
+    <div class="unit">
+      <div class="ring-wrap">
+        <svg viewBox="0 0 84 84">
+          <circle class="ring-track" cx="42" cy="42" r="36"></circle>
+          <circle class="ring-fill" id="secsRing" cx="42" cy="42" r="36"></circle>
+        </svg>
+        <div class="value" id="secsVal">00</div>
+      </div>
+      <div class="label">วินาที</div>
+    </div>
+  </div>
+
+  <div class="done hidden" id="doneView">
+    <div class="done-title" id="doneTitle">ถึงเวลาแล้ว!</div>
+    <div class="done-sub">กดไอคอนรูปเฟืองเพื่อตั้งเวลาใหม่</div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="overlay">
+  <div class="panel">
+    <h3>ตั้งค่านับถอยหลัง</h3>
+    <div class="field">
+      <label>ชื่อรายการ</label>
+      <input type="text" id="inpTitle" placeholder="เช่น ประชุมทีม">
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>วันที่</label>
+        <input type="date" id="inpDate">
+      </div>
+      <div class="field">
+        <label>เวลา</label>
+        <input type="time" id="inpTime">
+      </div>
+    </div>
+    <div class="field">
+      <label>ธีมสี</label>
+      <select id="inpTheme">
+        <option value="dark">เข้ม (Dark)</option>
+        <option value="light">สว่าง (Light)</option>
+      </select>
+    </div>
+    <div class="actions">
+      <button class="btn btn-secondary" id="cancelBtn">ยกเลิก</button>
+      <button class="btn btn-primary" id="saveBtn">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const widgetId = location.hash.slice(1) || 'default';
+const STORAGE_KEY = 'countdown_' + widgetId;
+
+const titleEl = document.getElementById('titleEl');
+const daysVal = document.getElementById('daysVal');
+const hoursVal = document.getElementById('hoursVal');
+const minsVal = document.getElementById('minsVal');
+const secsVal = document.getElementById('secsVal');
+const hoursRing = document.getElementById('hoursRing');
+const minsRing = document.getElementById('minsRing');
+const secsRing = document.getElementById('secsRing');
+const ringsView = document.getElementById('ringsView');
+const doneView = document.getElementById('doneView');
+const doneTitle = document.getElementById('doneTitle');
+
+const overlay = document.getElementById('overlay');
+const gearBtn = document.getElementById('gearBtn');
+const cancelBtn = document.getElementById('cancelBtn');
+const saveBtn = document.getElementById('saveBtn');
+const inpTitle = document.getElementById('inpTitle');
+const inpDate = document.getElementById('inpDate');
+const inpTime = document.getElementById('inpTime');
+const inpTheme = document.getElementById('inpTheme');
+
+const CIRC = 2 * Math.PI * 36;
+[hoursRing, minsRing, secsRing].forEach(r => {
+  r.style.strokeDasharray = CIRC;
+});
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+function saveSettings(s) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) {}
+}
+
+let settings = loadSettings();
+
+function applyTheme() {
+  const theme = settings && settings.theme ? settings.theme
+    : (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  document.documentElement.setAttribute('data-theme', theme);
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function setRing(el, value, max) {
+  const frac = Math.max(0, Math.min(1, value / max));
+  el.style.strokeDashoffset = CIRC * (1 - frac);
+}
+
+function showDone() {
+  ringsView.classList.add('hidden');
+  doneView.classList.remove('hidden');
+  doneTitle.textContent = (settings.title || 'Countdown') + ' — ถึงเวลาแล้ว!';
+}
+
+function tick() {
+  if (!settings || !settings.target) return;
+  const diff = settings.target - Date.now();
+  if (diff <= 0) { showDone(); return; }
+  ringsView.classList.remove('hidden');
+  doneView.classList.add('hidden');
+
+  const totalSec = Math.floor(diff / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hrs = Math.floor(totalSec / 3600) % 24;
+  const mins = Math.floor(totalSec / 60) % 60;
+  const secs = totalSec % 60;
+
+  daysVal.textContent = days;
+  hoursVal.textContent = pad(hrs);
+  minsVal.textContent = pad(mins);
+  secsVal.textContent = pad(secs);
+
+  setRing(hoursRing, hrs, 24);
+  setRing(minsRing, mins, 60);
+  setRing(secsRing, secs, 60);
+}
+
+function refreshTitle() {
+  titleEl.textContent = (settings && settings.title ? settings.title : 'COUNTDOWN').toUpperCase();
+}
+
+function openPanel() {
+  const now = new Date();
+  let base = settings && settings.target ? new Date(settings.target) : new Date(now.getTime() + 60 * 60 * 1000);
+  inpTitle.value = settings && settings.title ? settings.title : '';
+  inpDate.value = base.toISOString().slice(0, 10);
+  inpTime.value = pad(base.getHours()) + ':' + pad(base.getMinutes());
+  inpTheme.value = settings && settings.theme ? settings.theme
+    : (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  overlay.classList.remove('hidden');
+}
+function closePanel() { overlay.classList.add('hidden'); }
+
+gearBtn.addEventListener('click', openPanel);
+cancelBtn.addEventListener('click', () => {
+  if (!settings) return; // first run, must set something
+  closePanel();
+});
+overlay.addEventListener('click', (e) => {
+  if (e.target === overlay && settings) closePanel();
+});
+
+saveBtn.addEventListener('click', () => {
+  if (!inpDate.value) { inpDate.focus(); return; }
+  const time = inpTime.value || '00:00';
+  const target = new Date(inpDate.value + 'T' + time).getTime();
+  settings = {
+    title: inpTitle.value.trim() || 'Countdown',
+    target: target,
+    theme: inpTheme.value
+  };
+  saveSettings(settings);
+  applyTheme();
+  refreshTitle();
+  closePanel();
+  tick();
+});
+
+applyTheme();
+refreshTitle();
+if (!settings || !settings.target) {
+  openPanel();
+} else {
+  tick();
+}
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
